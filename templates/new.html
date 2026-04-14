@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>发表文章</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, sans-serif; max-width: 720px; margin: 0 auto; padding: 20px; background: #f9f9f9; color: #333; }
+        a { color: #0066cc; text-decoration: none; }
+        .nav { margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid #ddd; }
+        form { background: #fff; padding: 20px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        label { display: block; font-weight: bold; margin-bottom: 6px; }
+        input[type="text"], textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 1em; margin-bottom: 16px; }
+        textarea { height: 200px; resize: vertical; }
+        button { background: #0066cc; color: #fff; border: none; padding: 10px 24px; border-radius: 4px; font-size: 1em; cursor: pointer; }
+        button:hover { background: #0055aa; }
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="/">← 返回首页</a>
+    </div>
+    <h1 style="margin-bottom:16px;">发表文章</h1>
+    <form method="post" action="/new">
+        <label for="title">标题</label>
+        <input type="text" id="title" name="title" required placeholder="输入文章标题">
+        <label for="content">内容</label>
+        <textarea id="content" name="content" required placeholder="输入文章内容"></textarea>
+        <button type="submit">发表</button>
+    </form>
+</body>
+</html>

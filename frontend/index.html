@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的博客 - 前后端分离版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <div class="max-w-2xl mx-auto px-4 py-8">
+        <!-- 头部 -->
+        <header class="flex items-center justify-between mb-8 pb-4 border-b border-gray-200">
+            <h1 class="text-2xl font-bold text-gray-800">📝 我的博客</h1>
+            <button onclick="toggleForm()"
+                id="toggleBtn"
+                class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+                + 发表文章
+            </button>
+        </header>
+
+        <!-- 发表表单（默认隐藏） -->
+        <div id="formCard" class="hidden mb-8 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 class="text-lg font-semibold text-gray-700 mb-4">发表新文章</h2>
+            <form id="postForm" onsubmit="createPost(event)">
+                <div class="mb-4">
+                    <label for="title" class="block text-sm font-medium text-gray-600 mb-1">标题</label>
+                    <input type="text" id="title" required placeholder="输入文章标题"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                <div class="mb-4">
+                    <label for="content" class="block text-sm font-medium text-gray-600 mb-1">内容</label>
+                    <textarea id="content" required placeholder="输入文章内容" rows="5"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-vertical"></textarea>
+                </div>
+                <div class="flex gap-2">
+                    <button type="submit"
+                        class="bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-5 py-2 rounded-lg transition">
+                        发表
+                    </button>
+                    <button type="button" onclick="toggleForm()"
+                        class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-sm font-medium px-5 py-2 rounded-lg transition">
+                        取消
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 提示信息 -->
+        <div id="message" class="hidden mb-4 px-4 py-3 rounded-lg text-sm font-medium"></div>
+
+        <!-- 文章列表 -->
+        <div id="postList"></div>
+
+        <!-- 空状态 -->
+        <div id="emptyState" class="hidden text-center py-16 text-gray-400">
+            <p class="text-5xl mb-4">📭</p>
+            <p class="text-lg">还没有文章，点击上方按钮发表第一篇吧！</p>
+        </div>
+    </div>
+
+<script>
+// ========== Supabase 配置 ==========
+const SUPABASE_URL = 'https://uydbyraoufnccnnetrny.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV5ZGJ5cmFvdWZuY2NubmV0cm55Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNDAzMzAsImV4cCI6MjA5MTcxNjMzMH0.eSjRExtozb4zWFGBHhY2QGSKijDNT9qrQd0Cnr-3iFA';
+
+const headers = {
+    'apikey': SUPABASE_KEY,
+    'Authorization': `Bearer ${SUPABASE_KEY}`,
+    'Content-Type': 'application/json',
+};
+
+// ========== 加载文章列表（按创建时间倒序） ==========
+async function loadPosts() {
+    try {
+        const res = await fetch(
+            `${SUPABASE_URL}/rest/v1/posts?select=*&order=created_at.desc`,
+            { headers }
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const posts = await res.json();
+
+        const list = document.getElementById('postList');
+        const empty = document.getElementById('emptyState');
+
+        if (posts.length === 0) {
+            list.innerHTML = '';
+            empty.classList.remove('hidden');
+            return;
+        }
+
+        empty.classList.add('hidden');
+
+        list.innerHTML = posts.map(post => `
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 mb-4 hover:shadow-md transition">
+                <div class="flex justify-between items-start">
+                    <div class="flex-1 min-w-0">
+                        <h2 class="text-lg font-semibold text-gray-800 mb-2">${escapeHtml(post.title || '')}</h2>
+                        <p class="text-gray-600 text-sm leading-relaxed whitespace-pre-wrap">${escapeHtml(post.content || '')}</p>
+                    </div>
+                    <button onclick="deletePost(${post.id})"
+                        class="ml-4 flex-shrink-0 text-gray-400 hover:text-red-500 hover:bg-red-50 p-2 rounded-lg transition"
+                        title="删除文章">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="mt-3 text-xs text-gray-400">
+                    ${new Date(post.created_at).toLocaleString('zh-CN')} · ID: ${post.id}
+                </div>
+            </div>
+        `).join('');
+    } catch (err) {
+        showMessage('加载失败：' + err.message, 'error');
+    }
+}
+
+// ========== 创建文章 ==========
+async function createPost(e) {
+    e.preventDefault();
+    const title = document.getElementById('title').value.trim();
+    const content = document.getElementById('content').value.trim();
+
+    if (!title || !content) return;
+
+    try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/posts`, {
+            method: 'POST',
+            headers: { ...headers, 'Prefer': 'return=representation' },
+            body: JSON.stringify({ title, content })
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        document.getElementById('postForm').reset();
+        toggleForm();
+        showMessage('文章发表成功！', 'success');
+        await loadPosts();
+    } catch (err) {
+        showMessage('发表失败：' + err.message, 'error');
+    }
+}
+
+// ========== 删除文章 ==========
+async function deletePost(id) {
+    if (!confirm('确定要删除这篇文章吗？')) return;
+
+    try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/posts?id=eq.${id}`, {
+            method: 'DELETE',
+            headers
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        showMessage('文章已删除', 'success');
+        await loadPosts();
+    } catch (err) {
+        showMessage('删除失败：' + err.message, 'error');
+    }
+}
+
+// ========== 工具函数 ==========
+function toggleForm() {
+    const card = document.getElementById('formCard');
+    const btn = document.getElementById('toggleBtn');
+    const isHidden = card.classList.contains('hidden');
+    card.classList.toggle('hidden');
+    btn.textContent = isHidden ? '✕ 收起' : '+ 发表文章';
+    if (isHidden) document.getElementById('title').focus();
+}
+
+function showMessage(text, type) {
+    const el = document.getElementById('message');
+    el.textContent = text;
+    el.className = `mb-4 px-4 py-3 rounded-lg text-sm font-medium ${
+        type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+    }`;
+    setTimeout(() => { el.className = 'hidden'; }, 3000);
+}
+
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+// 页面加载时获取文章
+loadPosts();
+</script>
+
+</body>
+</html>
